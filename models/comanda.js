@@ -16,13 +16,14 @@ const ComandaSchema = new mongoose.Schema({
     },
     phone: {
         type: String,
-        required: true
+        required: true,
+        match: [/^(\+40|0)[0-9]{9}$/, 'Introdu un numar de telefon valid (ex: 0712345678).']
     },
     address: {
         street: { type: String, required: true },
         city: { type: String, required: true },
         county: { type: String, required: true },
-        zipCode: { type: String, required: true }
+        zipCode: { type: String, required: true, match: [/^[0-9]{6}$/, 'Codul postal trebuie sa contina exact 6 cifre.'] }
     },
     status: {
         type: String,

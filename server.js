@@ -643,12 +643,12 @@ app.post('/gestionar/comenzi/mass-action', esteGestionar, express.urlencoded({ e
 
         if (action === 'in_livrare') {
             await Comanda.updateMany(
-                { _id: { $in: orderIds }, status: {$nin: ['In curs de livrare', 'Livrata'] } },
+                { _id: { $in: orderIds }, status: { $nin: ['In curs de livrare', 'Livrata'] } },
                 { $set: { verificata: true, status: 'In curs de livrare' } }
             );
         } else if (action === 'livrata') {
             await Comanda.updateMany(
-                { _id: { $in: orderIds }, status: {$ne: 'Livrata' } },
+                { _id: { $in: orderIds }, status: { $ne: 'Livrata' } },
                 { $set: { verificata: true, status: 'Livrata' } }
             );
         }
@@ -777,7 +777,7 @@ app.get('/checkout', async (req, res) => {
             zipCode: userDb?.address?.zipCode || ''
         };
 
-        res.render('checkout', {
+        return res.render('checkout', {
             items: cartItems,
             totalAmount,
             formData,
@@ -785,7 +785,9 @@ app.get('/checkout', async (req, res) => {
         });
     } catch (error) {
         console.error('Eroare la încărcarea paginii de checkout:', error);
-        res.status(500).send('A apărut o eroare la încărcarea paginii de finalizare a comenzii.');
+        if (!res.headersSent) {
+            return res.status(500).send('A apărut o eroare la încărcarea paginii de finalizare a comenzii.');
+        }
     }
 });
 
@@ -802,6 +804,11 @@ app.post('/checkout', express.urlencoded({ extended: true }), async (req, res) =
             return res.redirect('/cart');
         }
 
+        let totalAmount = 0;
+        cartItems.forEach(ci => {
+            totalAmount += ci.item.pret * ci.quantity;
+        });
+
         const formData = {
             phone: (req.body.phone || '').trim(),
             street: (req.body.street || '').trim(),
@@ -811,16 +818,35 @@ app.post('/checkout', express.urlencoded({ extended: true }), async (req, res) =
         };
 
         if (!formData.phone || !formData.street || !formData.city || !formData.county || !formData.zipCode) {
-            let totalAmount = 0;
-            cartItems.forEach(ci => {
-                totalAmount += ci.item.pret * ci.quantity;
-            });
-
             return res.status(400).render('checkout', {
                 items: cartItems,
                 totalAmount,
                 formData,
                 error: 'Te rugăm să completezi toate câmpurile de livrare.'
+            });
+        }
+
+        const cleanPhone = formData.phone.replace(/\s+/g, '');
+        const cleanZipCode = formData.zipCode.trim();
+
+        const phoneRegex = /^(\+40|0)[0-9]{9}$/;
+        const zipRegex = /^[0-9]{6}$/;
+
+        if (!phoneRegex.test(cleanPhone)) {
+            return res.status(400).render('checkout', {
+                items: cartItems,
+                totalAmount,
+                formData,
+                error: 'Numărul de telefon nu este valid. Folosește formatul 0722 123 456 sau +40 722 123 456.'
+            });
+        }
+
+        if (!zipRegex.test(cleanZipCode)) {
+            return res.status(400).render('checkout', {
+                items: cartItems,
+                totalAmount,
+                formData,
+                error: 'Codul poștal trebuie să conțină exact 6 cifre (ex: 300001).'
             });
         }
 
@@ -854,12 +880,12 @@ app.post('/checkout', express.urlencoded({ extended: true }), async (req, res) =
             user: req.session.user.id,
             produse: produseComanda,
             total: totalComanda,
-            phone: formData.phone,
+            phone: cleanPhone,
             address: {
                 street: formData.street,
                 city: formData.city,
                 county: formData.county,
-                zipCode: formData.zipCode
+                zipCode: cleanZipCode
             }
         });
 
@@ -878,12 +904,12 @@ app.post('/checkout', express.urlencoded({ extended: true }), async (req, res) =
         }
 
         await User.findByIdAndUpdate(req.session.user.id, {
-            phone: formData.phone,
+            phone: cleanPhone,
             address: {
                 street: formData.street,
                 city: formData.city,
                 county: formData.county,
-                zipCode: formData.zipCode
+                zipCode: cleanZipCode
             }
         });
 
@@ -897,7 +923,9 @@ app.post('/checkout', express.urlencoded({ extended: true }), async (req, res) =
         });
     } catch (error) {
         console.error('Eroare la plasarea comenzii:', error);
-        res.status(500).send('A apărut o eroare la salvarea comenzii.');
+        if (!res.headersSent) {
+            return res.status(500).send('A apărut o eroare la salvarea comenzii.');
+        }
     }
 });
 

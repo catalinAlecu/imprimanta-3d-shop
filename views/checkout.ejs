@@ -45,6 +45,9 @@
                                 value="<%= formData.phone %>"
                                 class="form-control checkout-input"
                                 placeholder="ex: 0722 123 456"
+                                inputmode="tel"
+                                pattern="(\+40|0)\s?[0-9]{3}\s?[0-9]{3}\s?[0-9]{3}"
+                                title="Introdu un numar valid din Romania (ex: 0722 123 456 sau +40 722 123 456)"
                                 required
                             >
                         </div>
@@ -98,6 +101,10 @@
                                 value="<%= formData.zipCode %>"
                                 class="form-control checkout-input"
                                 placeholder="ex: 300001"
+                                inputmode="numeric"
+                                pattern="[0-9]{6}"
+                                maxlength="6"
+                                title="Codul postal trebuie sa conțină exact 6 cifre (ex: 300001)"
                                 required
                             >
                         </div>
