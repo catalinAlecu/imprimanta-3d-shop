@@ -111,6 +111,10 @@ app.get('/models', async (req, res) => {
 
 app.get('/imprimanta/:id', async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(404).send('Produsul nu a fost gasit.');
+        }
+
         const imprimantaGasita = await Imprimanta.findById(req.params.id);
 
         if (!imprimantaGasita) {
@@ -124,7 +128,7 @@ app.get('/imprimanta/:id', async (req, res) => {
 
     } catch (error) {
         console.error('Eroare la deschiderea paginii produsului:', error);
-        res.status(500).send('Link invalid sau eroare pe server.');
+        res.status(500).send('Eroare pe server.');
     }
 });
 
@@ -183,9 +187,13 @@ app.get('/login', (req, res) => {
 
 app.post('/api/login', async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const { email, password } = req.body || {};
 
-        const user = await User.findOne({ email: email });
+        if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
+            return res.status(400).json({ message: 'Emailul si parola trebuie sa fie texte valide.' });
+        }
+
+        const user = await User.findOne({ email: email.trim() });
 
         if (!user) {
             return res.status(404).json({ message: 'Nu exista niciun cont cu acest email!' });
@@ -1064,7 +1072,7 @@ app.post('/comenzile-mele/:id/confirmare-livrare', async (req, res) => {
 
 export default app;
 
-if (process.env.NODE_ENV !== 'production') {
+if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
     const PORT = process.env.PORT || 3000;
     app.listen(PORT, () => {
         console.log(`Serverul ruleaza local pe portul ${PORT}.`);
