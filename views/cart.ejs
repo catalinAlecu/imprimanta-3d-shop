@@ -22,9 +22,12 @@
                 <div class="col-lg-8">
                     <div class="d-flex flex-column gap-3">
                         <% items.forEach(function(cartItem) { %>
+                            <%
+                                const stocMaxim = typeof cartItem.item.stoc === 'number' ? cartItem.item.stoc : 5;
+                                const aAtinsLimita = cartItem.quantity >= stocMaxim;
+                            %>
                             <article class="cart-item-card p-3 p-md-4">
                                 <div class="row g-3 align-items-center">
-                                    <!-- Imagine produs -->
                                     <div class="col-sm-3">
                                         <a href="/imprimanta/<%= cartItem.item._id %>" class="cart-img-wrapper d-flex align-items-center justify-content-center">
                                             <% if (cartItem.item.imagine && typeof cloudName !== 'undefined' && cloudName) { %>
@@ -43,7 +46,6 @@
                                         </a>
                                     </div>
 
-                                    <!-- Detalii produs -->
                                     <div class="col-sm-6">
                                         <div class="d-flex flex-wrap gap-2 mb-2">
                                             <% if (cartItem.item.tehnologie) { %>
@@ -52,6 +54,9 @@
                                             <% if (cartItem.item.stare) { %>
                                                 <span class="badge bg-secondary"><%= cartItem.item.stare %></span>
                                             <% } %>
+                                            <span class="badge <%= stocMaxim <= 2 ? 'bg-warning text-dark' : 'bg-success' %>">
+                                                Stoc: <%= stocMaxim %> <%= stocMaxim === 1 ? 'buc.' : 'buc.' %>
+                                            </span>
                                         </div>
 
                                         <h5 class="mb-1 fw-semibold">
@@ -69,10 +74,9 @@
                                         </div>
                                     </div>
 
-                                    <!-- Cantitate, subtotal și ștergere -->
                                     <div class="col-sm-3 d-flex flex-sm-column justify-content-between align-items-center align-items-sm-end gap-2 text-sm-end">
                                         <div class="d-flex flex-column align-items-center align-items-sm-end">
-                                            <div class="cart-qty-control d-inline-flex align-items-center mb-2">
+                                            <div class="cart-qty-control d-inline-flex align-items-center mb-1">
                                                 <form action="/cart/update/<%= cartItem.item._id %>/decrease" method="POST" class="m-0 p-0">
                                                     <button type="submit" class="cart-qty-btn" aria-label="Scade cantitatea">-</button>
                                                 </form>
@@ -80,9 +84,21 @@
                                                 <span class="cart-qty-value"><%= cartItem.quantity %></span>
 
                                                 <form action="/cart/update/<%= cartItem.item._id %>/increase" method="POST" class="m-0 p-0">
-                                                    <button type="submit" class="cart-qty-btn" aria-label="Crește cantitatea">+</button>
+                                                    <button
+                                                        type="submit"
+                                                        class="cart-qty-btn"
+                                                        aria-label="Crește cantitatea"
+                                                        <%= aAtinsLimita ? 'disabled' : '' %>
+                                                        title="<%= aAtinsLimita ? 'Ai atins stocul maxim disponibil' : 'Adaugă încă o bucată' %>"
+                                                    >
+                                                        +
+                                                    </button>
                                                 </form>
                                             </div>
+
+                                            <% if (aAtinsLimita) { %>
+                                                <small class="text-warning mb-2">Stoc maxim atins (<%= stocMaxim %>)</small>
+                                            <% } %>
 
                                             <div class="cart-subtotal">
                                                 <%= cartItem.item.pret * cartItem.quantity %> RON
@@ -101,7 +117,6 @@
                     </div>
                 </div>
 
-                <!-- DREAPTA (4 coloane): Sumarul comenzii -->
                 <aside class="col-lg-4">
                     <div class="cart-summary-card p-4">
                         <h4 class="fw-bold mb-4">Sumar comandă</h4>

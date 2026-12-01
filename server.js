@@ -61,7 +61,7 @@ app.get('/register', (req, res) => {
 app.get('/models', async (req, res) => {
     try {
         const categorieSelectata = (req.query.categorie || '').trim();
-        const filtru = { disponibil: true };
+        const filtru = {};
         let categorieActiva = null;
 
         const categorii = await Category.find().sort({ name: 1 }).lean();
@@ -93,6 +93,7 @@ app.get('/models', async (req, res) => {
 
         const imprimante = await Imprimanta.find(filtru)
             .populate('categorie', 'name')
+            .sort({ disponibil: -1, stoc: -1 })
             .lean();
 
         res.render('models', {
@@ -104,7 +105,7 @@ app.get('/models', async (req, res) => {
         });
     } catch (error) {
         console.error('Eroare la extragerea imprimantelor:', error);
-        res.status(500).send('Eroare la încărcarea paginii.');
+        res.status(500).send('Eroare la incarcarea paginii.');
     }
 });
 
@@ -479,23 +480,74 @@ const adminRouter = AdminJSExpress.buildAuthenticatedRouter(
     }
 );
 
-app.get('/cart', (req, res) => {
-    const cart = req.session.cart || { items: {}, totalItems: 0 };
+app.get('/cart', async (req, res) => {
+    try {
+        const cart = req.session.cart || { items: {}, totalItems: 0 };
+        const productIds = Object.keys(cart.items);
+        let sesiuneModificata = false;
 
-    let totalAmount = 0;
-    const cartItems = Object.values(cart.items);
+        if (productIds.length > 0) {
+            const imprimanteDb = await Imprimanta.find({ _id: { $in: productIds } }).lean();
+            const imprimanteMap = {};
+            imprimanteDb.forEach(imp => {
+                imprimanteMap[imp._id.toString()] = imp;
+            });
 
-    cartItems.forEach(cartItem => {
-        totalAmount += cartItem.item.pret * cartItem.quantity;
-    });
+            let totalItemsNou = 0;
 
-    res.render('cart', {
-        items: cartItems,
-        totalAmount: totalAmount,
-        cloudName: process.env.CLOUDINARY_CLOUD_NAME
-    });
+            for (const id of productIds) {
+                const impDb = imprimanteMap[id];
+                const stocDisponibil = impDb
+                    ? (typeof impDb.stoc === 'number' ? impDb.stoc : 5)
+                    : 0;
+
+                if (!impDb || stocDisponibil <= 0) {
+                    delete cart.items[id];
+                    sesiuneModificata = true;
+                    continue;
+                }
+
+                cart.items[id].item.stoc = stocDisponibil;
+
+                if (cart.items[id].quantity > stocDisponibil) {
+                    cart.items[id].quantity = stocDisponibil;
+                    sesiuneModificata = true;
+                }
+
+                totalItemsNou += cart.items[id].quantity;
+            }
+
+            if (cart.totalItems !== totalItemsNou) {
+                cart.totalItems = totalItemsNou;
+                sesiuneModificata = true;
+            }
+        }
+
+        const cartItems = Object.values(cart.items);
+        let totalAmount = 0;
+        cartItems.forEach(cartItem => {
+            totalAmount += cartItem.item.pret * cartItem.quantity;
+        });
+
+        const renderCart = () => res.render('cart', {
+            items: cartItems,
+            totalAmount,
+            cloudName: process.env.CLOUDINARY_CLOUD_NAME
+        });
+
+        if (sesiuneModificata) {
+            return req.session.save((err) => {
+                if (err) console.error('Eroare la sincronizarea coșului în sesiune:', err);
+                renderCart();
+            });
+        }
+
+        return renderCart();
+    } catch (error) {
+        console.error('Eroare la încărcarea coșului:', error);
+        res.status(500).send('Eroare la încărcarea coșului.');
+    }
 });
-
 app.post('/cart/update/:id/:action', (req, res) => {
     try {
         const { id: productId, action } = req.params;

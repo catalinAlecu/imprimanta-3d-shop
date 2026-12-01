@@ -839,6 +839,12 @@ body {
     font-weight: 700;
 }
 
+.cart-qty-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
 /* Delimitare și total în sumar */
 .cart-divider {
     border-color: #2e3338;

@@ -56,9 +56,14 @@
 
         <% if (listaImprimante.length > 0) { %>
             <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+
                 <% listaImprimante.forEach(function(imprimanta) { %>
+                    <%
+                        const stocDisponibil = typeof imprimanta.stoc === 'number' ? imprimanta.stoc : 5;
+                        const esteEpuizat = stocDisponibil <= 0;
+                    %>
                     <div class="col">
-                        <div class="card h-100 bg-secondary text-white border-0 shadow-lg printer-card">
+                        <div class="card h-100 bg-secondary text-white border-0 shadow-lg printer-card <%= esteEpuizat ? 'printer-card-epuizat' : '' %>">
                             <a href="/imprimanta/<%= imprimanta._id %>" class="stretched-link"></a>
 
                             <img
@@ -75,7 +80,13 @@
                                 <div class="d-flex flex-wrap gap-2 mb-3">
                                     <span class="badge bg-info text-dark px-3 py-2"><%= imprimanta.tehnologie %></span>
                                     <span class="badge bg-dark border border-light px-3 py-2"><%= imprimanta.stare %></span>
-                                    <% if (imprimanta.categorie && imprimanta.categorie.name) { %>
+
+                                    <% if (esteEpuizat) { %>
+                                        <span class="badge bg-danger px-3 py-2">Stoc epuizat</span>
+                                    <% } else { %>
+                                        <span class="badge <%= stocDisponibil <= 2 ? 'bg-warning text-dark' : 'bg-success' %> px-3 py-2">
+                                            În stoc: <%= stocDisponibil %> <%= stocDisponibil === 1 ? 'bucată' : 'bucăți' %>
+                                        </span>
                                     <% } %>
                                 </div>
 
@@ -88,16 +99,23 @@
                                         <%= imprimanta.pret %> <span class="currency-text">RON</span>
                                     </h3>
 
-                                    <form action="/cart/add/<%= imprimanta._id %>" method="POST" class="m-0 p-0 position-relative z-3">
-                                        <button type="submit" class="btn btn-outline-light rounded-pill px-4">
-                                            Adaugă în coș
+                                    <% if (esteEpuizat) { %>
+                                        <button type="button" class="btn btn-secondary rounded-pill px-4 position-relative z-3" disabled>
+                                            Epuizat
                                         </button>
-                                    </form>
+                                    <% } else { %>
+                                        <form action="/cart/add/<%= imprimanta._id %>" method="POST" class="m-0 p-0 position-relative z-3">
+                                            <button type="submit" class="btn btn-outline-light rounded-pill px-4">
+                                                Adaugă în coș
+                                            </button>
+                                        </form>
+                                    <% } %>
                                 </div>
                             </div>
                         </div>
                     </div>
                 <% }) %>
+
             </div>
         <% } else { %>
             <div class="text-center py-5 mt-3">
